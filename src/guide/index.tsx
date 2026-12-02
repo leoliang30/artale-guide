@@ -3,7 +3,7 @@ import { allowedSkillPoints } from './calculations'
 import { adventureSource, akairumSource, auctionSource, cygnusSource, dataVersion, findJob, gearMilestones, huntingSource, jobs, maps, official, parties, partySource, raidSource, searchDrops } from './data'
 import snapshot from './official-announcements.json'
 import { huntingDetails } from './huntingDetails'
-import { useGuideStorage } from './storage'
+import { GuideAccount, useGuideStorage } from './storage'
 import { Tools } from './Tools'
 import './guide.css'
 
@@ -112,9 +112,10 @@ function SkillEffects({job,stage}: {job:SelectedJob;stage?:number}) {
 
 type SkillRow = {stage:number; name:string; max:number}
 type Plan = { job: string; stage: number; budget: number; points: Record<string,number>; custom: SkillRow[] }
+type GuideCharacter = { id: string; name: string }
 const newPlan = (job: string, stage: number):Plan => ({job,stage,budget:30,points:{},custom:[]})
 
-function Skills({job}: {job:string}) {
+function Skills({job,character}: {job:string; character?:GuideCharacter}) {
   const chosen = findJob(job)?.id ?? jobs[0].id
   const [plans, save] = useGuideStorage<Record<string,Plan>>('skills',{})
   const [selected,setJob] = useState<string>(chosen)
@@ -123,8 +124,11 @@ function Skills({job}: {job:string}) {
   const [customName,setCustomName] = useState('')
   const [customMax,setCustomMax] = useState(20)
   const [message,setMessage] = useState('')
-  const key=selected+'/'+stage
-  const plan = drafts[key] ?? plans[key] ?? newPlan(selected,stage)
+  const unassignedKey=selected+'/'+stage
+  const key=character ? 'character:'+encodeURIComponent(character.id)+':'+unassignedKey : unassignedKey
+  const activePlan = drafts[key] ?? plans[key]
+  const unassignedPlan = character && !activePlan ? plans[unassignedKey] : undefined
+  const plan = activePlan ?? newPlan(selected,stage)
   const sourceJob = findJob(selected) ?? jobs[0]
   const listed = sourceJob.skills.filter(([candidate])=>candidate===stage).map(([stage,name,max])=>({stage,name,max}))
   const skills = [...listed,...plan.custom.filter((skill) => !listed.some((known) => known.name===skill.name))]
@@ -135,6 +139,11 @@ function Skills({job}: {job:string}) {
   function update(next: Plan) {setDrafts({...drafts,[key]:next}); setMessage('')}
   return <article className="guide-card">
     <h2>技能配點模擬器</h2>
+    <p className="guide-meta">{character ? '角色方案 · '+character.name : '未分配角色方案'}</p>
+    {unassignedPlan && <div className="guide-actions">
+      <span>這個職業及轉職階段有已儲存的未分配方案。</span>
+      <button type="button" onClick={()=>update(unassignedPlan)}>複製未分配方案到角色</button>
+    </div>}
     <div className="guide-fields">
       <label>職業<JobSelect value={selected} onChange={setJob}/></label>
       <label>轉職階段<select value={stage} onChange={(e)=>setStage(Number(e.target.value))}>{stageNames.map((label,index)=><option key={label} value={index+1}>{label}</option>)}</select></label>
@@ -176,7 +185,7 @@ function Skills({job}: {job:string}) {
       <button onClick={()=>update({...plan,points:{}})}>重置配點</button>
       <Source url={sourceJob.source} label="完整官方技能公告"/>
     </div>
-    <p className="guide-meta">方案儲存在目前瀏覽器。重置後可儲存新方案。</p>
+    <p className="guide-meta">重置或複製後，請儲存以更新目前方案。</p>
     {message && <p role="status">{message}</p>}
   </article>
 }
@@ -384,11 +393,20 @@ function Parties({level}: {level:number}) {
   </>
 }
 
-export function GuidePage({page,level,job}: {page:string; level:number; job:string}) {
+type GuidePageProps = {page:string; level:number; job:string; accountUid?:string; character?:GuideCharacter}
+
+export function GuidePage({accountUid,...props}: GuidePageProps) {
+  const scopeKey = accountUid === undefined ? 'guest' : 'account:'+accountUid
+  return <GuideAccount.Provider value={accountUid}>
+    <GuideRoute key={scopeKey} {...props} signedIn={accountUid !== undefined}/>
+  </GuideAccount.Provider>
+}
+
+function GuideRoute({page,level,job,character,signedIn}: Omit<GuidePageProps,'accountUid'> & {signedIn:boolean}) {
   const pageContent = (() => {
     switch(page) {
       case 'classes': return <Classes job={job}/>
-      case 'skills': return <Skills key={job} job={job}/>
+      case 'skills': return <Skills key={JSON.stringify([character?.id,job])} job={job} character={character}/>
       case 'leveling': return <Leveling key={job+'-'+level} level={level} job={job}/>
       case 'equipment': return <Equipment key={job+'-'+level} level={level} job={job}/>
       case 'monsters': return <Monsters/>
@@ -397,5 +415,9 @@ export function GuidePage({page,level,job}: {page:string; level:number; job:stri
       default: return <p>此攻略頁面目前無資料。<Source url={official+'/guide'} label="官方遊戲指南"/></p>
     }
   })()
-  return <div className="guide-section">{pageContent}</div>
+  const personalPage = page==='skills' || page==='equipment' || page==='tools'
+  return <div className="guide-section">
+    {personalPage && <p className="guide-meta">{signedIn ? '目前帳號的攻略紀錄' : '訪客的攻略紀錄'}僅存於此瀏覽器，跨裝置同步範圍為角色管理與任務等雲端資料。</p>}
+    {pageContent}
+  </div>
 }

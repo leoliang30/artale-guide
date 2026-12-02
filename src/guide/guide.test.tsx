@@ -94,6 +94,67 @@ describe('台灣正式版攻略', () => {
     fireEvent.click(screen.getByRole('button',{name:'刪除行情 發條鐘'}))
     expect(screen.queryByText(/發條鐘 · 20,000 楓幣/)).toBeNull()
   })
+
+  it('在同一頁切換登入帳號與訪客時，隔開行情與尚未提交的輸入', () => {
+    const props = {page:'equipment',level:75,job:'主教'}
+    localStorage.setItem('artale.guide.market',JSON.stringify([{id:'guest',name:'訪客行情',amount:25,detail:'',date:'2026-12-02'}]))
+    const { rerender } = render(<GuidePage {...props} accountUid="account.one"/>)
+    expect(screen.queryByText(/訪客行情 ·/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('物品'),{target:{value:'帳號一行情'}})
+    fireEvent.change(screen.getByLabelText('價格（楓幣）'),{target:{value:'1000'}})
+    fireEvent.click(screen.getByRole('button',{name:'新增行情'}))
+    fireEvent.change(screen.getByLabelText('物品'),{target:{value:'尚未送出'}})
+
+    rerender(<GuidePage {...props} accountUid="account.two"/>)
+    expect(screen.queryByText(/帳號一行情 ·/)).toBeNull()
+    expect(screen.queryByText(/訪客行情 ·/)).toBeNull()
+    expect((screen.getByLabelText('物品') as HTMLInputElement).value).toBe('')
+
+    rerender(<GuidePage {...props}/>)
+    expect(screen.getByText(/訪客行情 ·/)).toBeTruthy()
+    expect(screen.queryByText(/帳號一行情 ·/)).toBeNull()
+
+    rerender(<GuidePage {...props} accountUid="account.one"/>)
+    expect(screen.getByText(/帳號一行情 ·/)).toBeTruthy()
+    expect(screen.queryByText(/訪客行情 ·/)).toBeNull()
+  })
+
+  it('同職業的角色方案獨立，訪客舊方案可手動複製且保留原件', () => {
+    const props = {page:'skills',level:75,job:'聖魂劍士'}
+    const first = {id:'one',name:'角色一'}
+    const second = {id:'two',name:'角色二'}
+    const skillInput = () => screen.getByLabelText('劍氣縱橫 點數') as HTMLInputElement
+    const save = () => fireEvent.click(screen.getByRole('button',{name:'儲存方案'}))
+    localStorage.setItem('artale.guide.skills',JSON.stringify({'soulmaster/1':{job:'soulmaster',stage:1,budget:30,points:{劍氣縱橫:3},custom:[]}}))
+    const { rerender } = render(<GuidePage {...props} character={first}/>)
+    expect(skillInput().value).toBe('0')
+    fireEvent.click(screen.getByRole('button',{name:'複製未分配方案到角色'}))
+    expect(skillInput().value).toBe('3')
+    fireEvent.change(skillInput(),{target:{value:'12'}})
+    save()
+
+    rerender(<GuidePage {...props} character={second}/>)
+    expect(skillInput().value).toBe('0')
+    fireEvent.change(skillInput(),{target:{value:'9'}})
+    save()
+
+    rerender(<GuidePage {...props} character={first} accountUid="account.one"/>)
+    expect(skillInput().value).toBe('0')
+    expect(screen.queryByRole('button',{name:'複製未分配方案到角色'})).toBeNull()
+    fireEvent.change(skillInput(),{target:{value:'16'}})
+    save()
+
+    rerender(<GuidePage {...props} character={first} accountUid="account.two"/>)
+    expect(skillInput().value).toBe('0')
+    rerender(<GuidePage {...props} character={first} accountUid="account.one"/>)
+    expect(skillInput().value).toBe('16')
+    rerender(<GuidePage {...props} character={first}/>)
+    expect(skillInput().value).toBe('12')
+    rerender(<GuidePage {...props} character={second}/>)
+    expect(skillInput().value).toBe('9')
+    rerender(<GuidePage {...props}/>)
+    expect(skillInput().value).toBe('3')
+  })
 })
 
 describe('八項遊戲工具', () => {
@@ -115,5 +176,32 @@ describe('八項遊戲工具', () => {
     const scroll = screen.getByRole('heading',{name:'卷軸強化成功率計算器'}).closest('article')!
     fireEvent.change(within(scroll).getByLabelText('獨立嘗試次數'),{target:{value:'2'}})
     expect(within(scroll).getByText('至少一次 84% · 全數成功 36%')).toBeTruthy()
+  })
+
+  it('隔開同一裝置上不同帳號的收益及楓幣紀錄', () => {
+    const props = {page:'tools',level:30,job:'英雄'}
+    const { rerender } = render(<GuidePage {...props} accountUid="account.one"/>)
+    const mesoLedger = screen.getByRole('heading',{name:'楓幣收支紀錄'}).closest('article')!
+    const huntLedger = screen.getByRole('heading',{name:'每小時經驗值及楓幣收益紀錄'}).closest('article')!
+    fireEvent.change(within(mesoLedger).getByLabelText('項目'),{target:{value:'角色補給'}})
+    fireEvent.change(within(mesoLedger).getByLabelText('楓幣'),{target:{value:'100'}})
+    fireEvent.click(within(mesoLedger).getByRole('button',{name:'新增收支'}))
+    fireEvent.change(within(huntLedger).getByLabelText('地圖或測試組合'),{target:{value:'打怪練等'}})
+    for (const [label,value] of [['實測分鐘','15'],['EXP 增量','200'],['楓幣收入','100'],['補給等成本','20']]) {
+      fireEvent.change(within(huntLedger).getByLabelText(label),{target:{value}})
+    }
+    fireEvent.click(within(huntLedger).getByRole('button',{name:'新增實測'}))
+    expect(screen.getByText(/角色補給 ·/)).toBeTruthy()
+    expect(screen.getByText(/打怪練等 ·/)).toBeTruthy()
+
+    rerender(<GuidePage {...props} accountUid="account.two"/>)
+    expect(screen.queryByText(/角色補給 ·/)).toBeNull()
+    expect(screen.queryByText(/打怪練等 ·/)).toBeNull()
+    rerender(<GuidePage {...props}/>)
+    expect(screen.queryByText(/角色補給 ·/)).toBeNull()
+    expect(screen.queryByText(/打怪練等 ·/)).toBeNull()
+    rerender(<GuidePage {...props} accountUid="account.one"/>)
+    expect(screen.getByText(/角色補給 ·/)).toBeTruthy()
+    expect(screen.getByText(/打怪練等 ·/)).toBeTruthy()
   })
 })

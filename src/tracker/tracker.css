@@ -105,3 +105,9 @@
 @media (max-width: 420px) {
   .tracker-fields { grid-template-columns: minmax(0, 1fr); }
 }
+.tracker-readonly {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}

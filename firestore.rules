@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function admin() {
+      return request.auth != null && request.auth.token.get('admin', false) == true;
+    }
+    function text(data, key, maxLength) {
+      return data[key] is string && data[key].size() <= maxLength;
+    }
+    function nextRevision(data) {
+      return data.revision is int && data.revision > 0 && data.revision <= 2147483647
+        && data.updatedAt == request.time;
+    }
+    function accountShape(data) {
+      return data.keys().hasOnly(['schemaVersion', 'revision', 'updatedAt', 'activeCharacterId', 'guestImports'])
+        && data.schemaVersion == 1 && nextRevision(data)
+        && (data.activeCharacterId == null || (text(data, 'activeCharacterId', 128)
+          && data.activeCharacterId.matches('^[a-zA-Z0-9_-]{1,128}$')))
+        && text(data, 'guestImports', 6660)
+        && data.guestImports.matches('^([a-f0-9-]{36},){0,180}$');
+    }
+    function sectionWrite(uid) {
+      let account = getAfter(/databases/$(database)/documents/users/$(uid)).data;
+      let section = request.resource.data;
+      return section.keys().hasOnly(['data', 'revision']) && text(section, 'data', 180000)
+        && section.data.matches('^\\[.*\\]$')
+        && section.revision is int && section.revision == account.revision && account.updatedAt == request.time;
+    }
+    function initialSections(uid) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid)/characters/current)
+        && existsAfter(/databases/$(database)/documents/users/$(uid)/taskTemplates/current)
+        && existsAfter(/databases/$(database)/documents/users/$(uid)/taskCompletions/current)
+        && existsAfter(/databases/$(database)/documents/users/$(uid)/events/current)
+        && existsAfter(/databases/$(database)/documents/users/$(uid)/redemptionRecords/current);
+    }
+    match /users/{uid} {
+      allow get: if owner(uid);
+      allow create: if owner(uid) && accountShape(request.resource.data) && request.resource.data.revision == 1 && initialSections(uid);
+      allow update: if owner(uid) && accountShape(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1;
+      match /characters/current {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && sectionWrite(uid);
+      }
+      match /taskTemplates/current {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && sectionWrite(uid);
+      }
+      match /taskCompletions/current {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && sectionWrite(uid);
+      }
+      match /events/current {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && sectionWrite(uid);
+      }
+      match /redemptionRecords/current {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && sectionWrite(uid);
+      }
+    }
+    function publicId(id) { return id.matches('^[a-z0-9][a-z0-9_-]{0,79}$'); }
+    function curatedShape(data) {
+      return data.keys().hasOnly(['title', 'summary', 'body', 'sourceUrl', 'sourceType', 'gameVersion', 'reviewedOn', 'published', 'revision', 'updatedAt'])
+        && nextRevision(data) && data.published is bool
+        && text(data, 'title', 160) && data.title.size() > 0
+        && text(data, 'summary', 1200) && text(data, 'body', 12000)
+        && text(data, 'sourceUrl', 600)
+        && (data.sourceUrl == '' || data.sourceUrl.matches('^https://[^/ ]+(/[^ ]*)?$'))
+        && data.sourceType in ['official', 'community', 'unverified']
+        && text(data, 'gameVersion', 100) && text(data, 'reviewedOn', 10)
+        && (data.reviewedOn == '' || data.reviewedOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && (!data.published || (data.summary.size() > 0 && data.sourceUrl.size() > 0
+          && data.gameVersion.size() > 0 && data.reviewedOn.size() == 10 && data.sourceType != 'unverified'));
+    }
+    function publicRead() { return resource.data.published == true || admin(); }
+    function publicList() { return (publicRead() && request.query.limit <= 30); }
+    function curatedCreate(id) {
+      return admin() && publicId(id) && curatedShape(request.resource.data) && request.resource.data.revision == 1;
+    }
+    function curatedUpdate(id) {
+      return admin() && publicId(id) && curatedShape(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /taskTemplates/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /events/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /redeemCodes/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /classes/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /skills/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /monsters/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /maps/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /equipment/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /guides/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /announcements/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+    match /updateLogs/{id} {
+      allow get: if publicRead();
+      allow list: if publicList();
+      allow create: if curatedCreate(id);
+      allow update: if curatedUpdate(id);
+    }
+  }
+}

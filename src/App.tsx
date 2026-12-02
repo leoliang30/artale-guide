@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeft, Check, ChevronRight, Compass, Ellipsis, Laptop, Moon, Sun, X,
 } from 'lucide-react';
 import { TrackerPage, useTracker } from './tracker';
+import { getActiveCharacter } from './tracker/model';
 import { GuidePage } from './guide';
 import { Dashboard, TaipeiClock } from './Dashboard';
 import { href, groups, isTrackerPage, links, pageFromHash } from './navigation';
 import { InstallSettings, PlatformNotice, useInstall } from './Platform';
+import { useCloud } from './cloud/context';
+import { CloudSettings, CloudStateLabel } from './cloud/settings';
 import type { Page } from './navigation';
 
+const CuratedContent = lazy(() => import('./cloud/curated').then(module => ({ default: module.CuratedContent })));
 type Theme = 'system' | 'light' | 'dark';
 const THEME_KEY = 'artale-guide.theme';
 const defaultTitle = '楓之航誌 · Artale 台服攻略';
@@ -78,18 +82,14 @@ function Settings({ theme, app }: { theme: ReturnType<typeof useTheme>; app: Ret
       </div>
     </section>
     <InstallSettings app={app} />
-    <section className="atlas-card settings-card">
-      <div className="section-icon"><Compass size={20} /></div>
-      <h2>儲存與帳號</h2>
-      <p className="settings-status">訪客模式</p>
-      <p>角色、任務與兌換紀錄保存在目前的瀏覽器。清除瀏覽器資料會一併移除進度。</p>
-      <p>Google 登入及跨裝置同步待啟用。</p>
-    </section>
+    <CloudSettings />
   </div>;
 }
 
 export function App() {
-  const { dashboard } = useTracker();
+  const { dashboard, state } = useTracker();
+  const { view: { cloud, account } } = useCloud();
+  const character = getActiveCharacter(state);
   const [page, setPage] = useState(() => pageFromHash(window.location.hash));
   const [allNav, setAllNav] = useState(false);
   const theme = useTheme();
@@ -129,7 +129,7 @@ export function App() {
           <span><strong>楓之航誌</strong><small>ARTALE GUIDE</small></span>
         </a>
         <Navigation page={page} />
-        <a href={href('settings')} className="sidebar-status"><span /> 訪客 · 本機儲存</a>
+        <a href={href('settings')} className="sidebar-status"><span /> <CloudStateLabel /></a>
       </aside>
       <div className="app-main">
         <header className="topbar">
@@ -151,9 +151,11 @@ export function App() {
                 <h1 id="page-title" tabIndex={-1}>{current.label}</h1>
               </header>
               {page === 'settings' ? <Settings theme={theme} app={app} /> :
-                <GuidePage key={page} page={page} level={dashboard.level} job={dashboard.job} />}
+                <GuidePage key={page} page={page} level={dashboard.level} job={dashboard.job}
+                  accountUid={account?.uid} character={character} />}
             </>
           )}
+          {cloud && <Suspense fallback={null}><CuratedContent key={page} page={page} cloud={cloud} /></Suspense>}
         </main>
         <footer className="site-footer">
           <span>楓之航誌 · Artale 繁中台服攻略</span>

@@ -2,10 +2,12 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from 'react'
 import { ArrowDown, ArrowUp, CalendarClock, Check, Clipboard, Clock3, GripVertical, Pencil, Plus, RotateCcw, Trash2, UserRound } from 'lucide-react'
 import {
-  STORAGE_KEY, categories, createGuestState, emptyCharacter, emptyCode, emptyEvent, emptyTask, eventStatus, getActiveCharacter, getDashboard,
-  getEndAt, getNextReset, isExpired, isTaskAvailable, isTaskDone, moveTask, placeTask, priorityLabels, readState, resetProgress, saveItem, toggleTask,
+  categories, emptyCharacter, emptyCode, emptyEvent, emptyTask, eventStatus, getActiveCharacter, getDashboard,
+  getEndAt, getNextReset, isExpired, isTaskAvailable, isTaskDone, moveTask, placeTask, priorityLabels, resetProgress, saveItem, toggleTask,
 } from './model'
 import type { Category, Character, Frequency, GameCode, GameEvent, Priority, Task, TrackerState } from './model'
+import { useCloud } from '../cloud/context'
+import { trackerWaiting } from '../cloud/store'
 import './tracker.css'
 
 const taipeiDateTime = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -19,20 +21,15 @@ interface TrackerContextValue {
   now: Date
   dashboard: ReturnType<typeof getDashboard>
   persistenceError: boolean
+  trackerEditable: boolean
 }
 
 const TrackerContext = createContext<TrackerContextValue | null>(null)
 
 export function TrackerProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState(() => {
-    try {
-      return readState(window.localStorage.getItem(STORAGE_KEY))
-    } catch {
-      return createGuestState()
-    }
-  })
+  const { store, view } = useCloud()
+  const state = view.tracker
   const [now, setNow] = useState(() => new Date())
-  const [persistenceError, setPersistenceError] = useState(false)
 
   useEffect(() => {
     const tick = () => setNow(new Date())
@@ -44,16 +41,8 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-      setPersistenceError(false)
-    } catch {
-      setPersistenceError(true)
-    }
-  }, [state])
-
-  return <TrackerContext.Provider value={{ state, setState, now, dashboard: getDashboard(state, now), persistenceError }}>{children}</TrackerContext.Provider>
+  return <TrackerContext.Provider value={{ state, setState: store.setTracker, now, dashboard: getDashboard(state, now),
+    persistenceError: view.persistenceError, trackerEditable: view.trackerEditable }}>{children}</TrackerContext.Provider>
 }
 
 export function useTracker() {
@@ -63,11 +52,15 @@ export function useTracker() {
 }
 
 export function TrackerPage({ page }: { page: string }) {
-  const { persistenceError } = useTracker()
+  const { persistenceError, trackerEditable } = useTracker()
   const panel = page === 'daily' || page === 'weekly' ? <TaskPage key={page} frequency={page} />
     : page === 'characters' ? <CharacterPage />
     : page === 'events' || page === 'codes' ? <RecordsPage key={page} page={page} /> : null
-  return <div className="tracker">{persistenceError && <p className="tracker-warning" role="alert">瀏覽器無法保存資料。關閉頁面前請確認瀏覽器的網站儲存設定。</p>}{panel}</div>
+  return <div className="tracker">
+    {persistenceError && <p className="tracker-warning" role="alert">瀏覽器無法保存資料。關閉頁面前請確認瀏覽器的網站儲存設定。</p>}
+    {!trackerEditable && <p className="tracker-warning" role="status">{trackerWaiting} <a href="#/settings">前往儲存與帳號</a></p>}
+    {trackerEditable ? panel : <fieldset className="tracker-readonly" disabled>{panel}</fieldset>}
+  </div>
 }
 
 function Heading({ title, subtitle, action, onAction }: { title: string; subtitle: string; action: string; onAction: () => void }) {
@@ -105,7 +98,10 @@ function CharacterPicker() {
   const { state, setState } = useTracker()
   const active = getActiveCharacter(state)
   return <label className="tracker-picker"><UserRound size={17} /><span>目前角色</span>
-    <select aria-label="目前角色" value={active?.id ?? ''} onChange={event => setState(previous => ({ ...previous, activeCharacterId: event.target.value }))}>
+    <select aria-label="目前角色" value={active?.id ?? ''} onChange={event => {
+      const activeCharacterId = event.target.value
+      setState(previous => ({ ...previous, activeCharacterId }))
+    }}>
       {state.characters.length === 0 && <option value="">尚未建立角色</option>}
       {state.characters.map(character => <option key={character.id} value={character.id}>{character.name}{character.server && ` · ${character.server}`}</option>)}
     </select>
@@ -188,6 +184,13 @@ function TaskPage({ frequency }: { frequency: Frequency }) {
   const doneCount = available.filter(task => isTaskDone(state, task, now)).length
   const completionRate = available.length ? Math.round(doneCount * 100 / available.length) : 0
   const history = state.completions.filter(entry => entry.frequency === frequency)
+  const selectedId = getActiveCharacter(state)?.id ?? null
+
+  function applyToSelected(previous: TrackerState, update: (state: TrackerState) => TrackerState) {
+    if (selectedId && !previous.characters.some(character => character.id === selectedId)) return previous
+    const tracking = { ...previous, characters: selectedId ? previous.characters : [], activeCharacterId: selectedId }
+    return { ...previous, completions: update(tracking).completions }
+  }
 
   const open = (task: Task) => {
     setFormError('')
@@ -211,7 +214,17 @@ function TaskPage({ frequency }: { frequency: Frequency }) {
   }
   const clear = () => {
     if (!window.confirm(`確定清除本期${periods[frequency]}任務勾選？此操作包含目前角色及帳號共用任務，已完成的紀錄會保留。`)) return
-    setState(previous => resetProgress(previous, frequency, new Date()))
+    const changedAt = new Date()
+    setState(previous => applyToSelected(previous, current => resetProgress(current, frequency, changedAt)))
+  }
+
+  function checkTask(task: Task, checked: boolean) {
+    const changedAt = new Date()
+    setState(previous => applyToSelected(previous, current => {
+      const latest = current.tasks.find(item => item.id === task.id)
+      if (!latest || isTaskDone(current, latest, changedAt) === checked) return current
+      return toggleTask(current, latest, changedAt)
+    }))
   }
 
   return <>
@@ -247,7 +260,7 @@ function TaskPage({ frequency }: { frequency: Frequency }) {
             if (dragged) setState(previous => ({ ...previous, tasks: placeTask(previous.tasks, dragged, task.id) }))
             setDragged('')
           }}>
-          <label className="tracker-checkbox"><input type="checkbox" checked={done} disabled={!eligible} aria-label={`${task.name} 完成`} title={eligible ? undefined : '目前角色或活動期間未符合任務條件'} onChange={() => setState(previous => toggleTask(previous, task, new Date()))} /></label>
+          <label className="tracker-checkbox"><input type="checkbox" checked={done} disabled={!eligible} aria-label={`${task.name} 完成`} title={eligible ? undefined : '目前角色或活動期間未符合任務條件'} onChange={event => checkTask(task, event.target.checked)} /></label>
           <div className="tracker-item-text">
             <div className="tracker-item-title"><h2>{task.name}</h2><span className={`tracker-badge tracker-priority-${task.priority}`}>{priorityLabels[task.priority]}優先</span><span className="tracker-badge tracker-muted">{task.scope === 'shared' ? '帳號共用' : '個別角色'}</span><span className="tracker-badge tracker-muted">{task.category}</span></div>
             {eligible ? <p className="tracker-clock"><Clock3 size={14} />下次重置 {taipeiDateTime.format(getNextReset(task, now))}</p> : <p>目前角色或活動期間未符合任務條件。</p>}
@@ -392,7 +405,10 @@ function RecordsPage({ page }: { page: 'events' | 'codes' }) {
       <div className="tracker-actions">
         {event && !expired && <button type="button" disabled={added} onClick={() => addToDaily(record)}>{added ? '已加入每日任務' : '加入每日任務'}</button>}
         {!event && <>
-          <label className="tracker-redemption"><input type="checkbox" aria-label={`${name} 已兌換`} checked={record.redeemed} onChange={change => setState(previous => ({ ...previous, codes: previous.codes.map(item => item.id === record.id ? { ...item, redeemed: change.target.checked } : item) }))} />已兌換</label>
+          <label className="tracker-redemption"><input type="checkbox" aria-label={`${name} 已兌換`} checked={record.redeemed} onChange={change => {
+            const redeemed = change.target.checked
+            setState(previous => ({ ...previous, codes: previous.codes.map(item => item.id === record.id ? { ...item, redeemed } : item) }))
+          }} />已兌換</label>
           <IconButton label={`複製 ${name}`} onClick={() => void copy([name])}><Clipboard size={16} /></IconButton>
         </>}
         <IconButton label={`編輯 ${name}`} onClick={() => open(record)}><Pencil size={16} /></IconButton>

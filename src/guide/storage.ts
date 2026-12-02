@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
+
+export const GuideAccount = createContext<string | undefined>(undefined)
 
 export function useGuideStorage<T>(key: string, fallback: T) {
-  const storageKey = 'artale.guide.' + key
+  const accountUid = useContext(GuideAccount)
+  const storageKey = 'artale.guide.' + (accountUid === undefined ? '' : 'account.' + encodeURIComponent(accountUid) + '.') + key
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = localStorage.getItem(storageKey)
