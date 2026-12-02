@@ -1,3 +1,5 @@
+import { royalSkills } from './royalSkills'
+
 export const official = 'https://artale.live/tw'
 export const patch = official + '/patch-notes/cygnus-knights'
 export const huntingSource = official + '/guide/nws5ba5b49e8cb32a29d515d01ddc1'
@@ -21,20 +23,20 @@ const jobRows = [
   ['shadower', '暗影神偷', '冒險家', '短刀與煙霧支援', '熟悉貼身打擊後的退場路線，突襲時與隊友約定煙霧彈位置。', [[1,'詛咒術',20],[3,'血魔轉換',30],[4,'致命暗殺',20],[4,'煙霧彈',30]]],
   ['viper', '拳霸', '冒險家', '近身拳技與團隊輔助', '先熟悉貼身輸出節奏，組隊再安排最終極速與時間置換。', [[2,'昇龍拳',20],[3,'鬥神附體',20],[4,'魔龍降臨',30],[4,'最終極速',20],[4,'時間置換',30]]],
   ['captain', '槍神', '冒險家', '遠程火器與召喚', '火槍技能和砲台交替使用，依敵人種類安排標記或對應攻擊。', [[1,'雙子星攻擊',20],[2,'炸彈投擲',20],[3,'指定攻擊',30],[4,'海盜加農炮',30]]],
-  ['soulmaster', '聖魂劍士', '皇家騎士團', '聖屬性劍術', '用劍氣處理群怪，再試用靈魂系技能應對較耐打的單體。', [[1,'劍氣縱橫',20],[2,'靈魂之刃',30],[3,'靈魂斬',30],[4,'魂之劍',30]]],
-  ['flamewizard', '烈焰巫師', '皇家騎士團', '火系法術', '用火柱或吐息清怪，配合瞬間移動改善打怪路線。', [[1,'火牢術',20],[2,'火柱',20],[3,'火焰吐息',30],[4,'火之書',30]]],
-  ['windbreaker', '破風使者', '皇家騎士團', '弓箭與機動', '先熟悉不同高度地形的射擊路線，再安排暴風與疾風技能。', [[1,'二連箭',20],[2,'暴風射擊',30],[3,'四連箭',30],[4,'疾風掃射',30]]],
-  ['nightwalker', '暗夜行者', '皇家騎士團', '投擲與蝙蝠', '透過不同轉職的投擲技能維持輸出，觀察蝙蝠命中與站位。', [[1,'雙飛斬',20],[2,'三飛閃',20],[3,'暗影蝙蝠',40],[4,'五連投擲',30]]],
-  ['striker', '閃雷悍將', '皇家騎士團', '雷屬性拳擊', '依敵人的移動與地形選擇突進或群攻，近身時留意減傷技能。', [[1,'旋風斬',20],[2,'颶風飛擊',30],[3,'閃光擊',20],[4,'閃電疾拳',30]]],
+  ['soulmaster', '聖魂劍士', '皇家騎士團', '聖屬性劍術', '用劍氣處理群怪，再試用靈魂系技能應對較耐打的單體。', []],
+  ['flamewizard', '烈焰巫師', '皇家騎士團', '火系法術', '用火柱或吐息清怪，配合瞬間移動改善打怪路線。', []],
+  ['windbreaker', '破風使者', '皇家騎士團', '弓箭與機動', '先熟悉不同高度地形的射擊路線，再安排暴風與疾風技能。', []],
+  ['nightwalker', '暗夜行者', '皇家騎士團', '投擲與蝙蝠', '透過不同轉職的投擲技能維持輸出，觀察蝙蝠命中與站位。', []],
+  ['striker', '閃雷悍將', '皇家騎士團', '雷屬性拳擊', '依敵人的移動與地形選擇突進或群攻，近身時留意減傷技能。', []],
 ] as const
 
 export const jobs = jobRows.map(([id,name,group,role,description,skills]) => ({
-  id, name, group, role, description, skills, source: patch + '/' + id,
+  id, name, group, role, description, skills: royalSkills[id] ?? skills, source: patch + '/' + id,
 }))
 
 export function findJob(input: string) {
   const normalize = (name: string) => name.normalize('NFKC').replace(/[\s,、]/g, '')
-  const alias: Record<string, string> = { 火毒: 'archmage-fp', 冰雷: 'archmage-il', 風靈使者: 'windbreaker', 夜行者: 'nightwalker' }
+  const alias: Record<string, string> = { 火毒: 'archmage-fp', 火毒大魔導士: 'archmage-fp', 冰雷: 'archmage-il', 冰雷大魔導士: 'archmage-il', 風靈使者: 'windbreaker', 夜行者: 'nightwalker' }
   return jobs.find((job) => job.id === (alias[input] ?? input) || normalize(job.name) === normalize(input))
 }
 
@@ -71,7 +73,12 @@ export const parties = [
 ]
 
 export const drops = [
-  {monster:'拉圖斯', location:'時間之塔', region:'玩具城', items:['拉圖斯腰帶','發條鐘','異界靈魂'], source:raidSource},
+  {monster:'拉圖斯', location:'鐘塔深處', region:'玩具城', items:['拉圖斯腰帶','發條鐘','異界靈魂','披風敏捷性卷軸60%','披風智力卷軸60%','披風幸運卷軸60%','披風力量卷軸60%','技能書 暴風神射 30','技能書 飛毒殺 20'], source:raidSource},
+  {monster:'殘暴炎魔', location:'通往殘暴炎魔的門', region:'冰原雪域', items:['殘暴炎魔頭盔','殘暴炎魔的戒指盒','殘暴炎魔的樹枝','頭盔智力卷軸10%','頭盔敏捷卷軸10%','耳環幸運卷軸60%','耳環體力卷軸10%','套服智力卷軸100%','技能書 天怒 20'], source:raidSource},
+  {monster:'困難拉圖斯', location:'鐘塔深處', region:'玩具城', items:['異界箱','拉圖斯迷你模型','技能書 進階鬥氣 30','技能書 暴風神射 30'], source:raidSource, note:'異界箱內含拉圖斯記號或次元耳環，屬於開箱取得。'},
+  {monster:'闇黑龍王', location:'闇黑龍王洞穴入口', region:'神木村', items:['闇黑龍王項鍊','神木村英雄寶箱','九靈龍的蛋','耳環敏捷卷軸60%','上衣力量卷軸60%','上衣體力卷軸60%','套服智力卷軸100%','套服幸運卷軸100%','下衣敏捷性卷軸60%','技能書 靈魂突刺 30'], source:raidSource},
+  {monster:'艾畢奈亞（毒屬性）', location:'女王的藏身處入口', region:'世界旅行', items:['艾畢奈亞飾品箱','染上毒霧的肩章','耳環敏捷卷軸60%','戒指幸運卷軸60%','戒指智力卷軸60%','技能書 火流星 30'], source:raidSource},
+  {monster:'克雷塞爾', location:'克雷塞爾遺跡 I', region:'克雷塞爾遺跡', items:['克雷塞爾裝備寶箱','克雷塞爾勳章寶箱','上衣體力卷軸60%','下衣敏捷性卷軸60%','耳環敏捷卷軸60%','戒指幸運卷軸60%','技能書 閃電疾拳'], source:raidSource},
   {monster:'阿卡伊農', location:'阿卡伊農的祭壇前', region:'時間神殿', items:['阿卡伊農裝備寶箱','阿卡伊農勳章寶箱','突襲武器寶箱','時間碎片寶箱','錯亂的時間碎片'], source:raidSource},
   {monster:'阿卡伊農（隱藏）', location:'阿卡伊農的祭壇前', region:'時間神殿', items:['阿卡伊農裝備寶箱','黑化優伊娜裝備寶箱','扭曲的時光碎片','黑化女神的淨化者寶箱'], source:raidSource},
   {monster:'巨靈食人花', location:'馬萊尼西亞島', region:'世界旅行', items:['技能書（活動指定範圍）'], source:official + '/updates/qrgs551t07j9h5duup063dm8', note:'第4週掉落率 UP 至 2026/12/8 維護前；適用書目及精確機率未確認。'},
@@ -82,7 +89,7 @@ export const drops = [
 export function searchDrops(query: string) {
   const words = query.trim().normalize('NFKC').toLocaleLowerCase('zh-TW').split(/\s+/u)
   return drops.filter((entry) => {
-    const haystack = [entry.monster, entry.location, entry.region, ...entry.items].join(' ').normalize('NFKC').toLocaleLowerCase('zh-TW')
+    const haystack = [entry.monster, entry.location, entry.region, ...entry.items, 'note' in entry ? entry.note : ''].join(' ').normalize('NFKC').toLocaleLowerCase('zh-TW')
     return words.every((word) => haystack.includes(word))
   })
 }

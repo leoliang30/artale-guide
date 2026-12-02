@@ -56,7 +56,7 @@ function Classes({job}: {job:string}) {
 
 const build = {
   hero:['力量','劍或斧','鬥氣機制帶來穩定近戰輸出','貼近敵人，需安排安全站位','中等','中等','激勵及防禦消除'],
-  paladin:['力量','劍或棍；盾牌視配法','依敵人選擇屬性，並提供防護','不同屬性需要替換技能','易入門','中等','降魔咒及聖騎士防禦'],
+  paladin:['力量','劍或棍，盾牌視配法','依敵人選擇屬性，並提供防護','不同屬性需要替換技能','易入門','中等','降魔咒及聖騎士防禦'],
   darkknight:['力量','槍或矛','長兵器近身輸出','不能維持貼身站位時效率下降','中等','中等','力量消除'],
   'archmage-fp':['智力','短杖或長杖','燃燒和毒可長時間輸出','須掌握敵人存活時間與持續傷害','需練習','中等','視隊伍安排持續輸出'],
   'archmage-il':['智力','短杖或長杖','冰凍和雷系攻擊利於控場','免疫怪物會降低控場效益','易入門','中等','視隊伍安排控場與輸出'],
@@ -76,6 +76,8 @@ const build = {
 
 function JobDetails({job}: {job:SelectedJob}) {
   const [stat,gear,pros,cons,beginner,cost,party] = build[job.id]
+  const cygnus = job.group==='皇家騎士團'
+  const firstLevel = !cygnus && ['archmage-fp','archmage-il','bishop'].includes(job.id) ? 8 : 10
   return <>
     <dl className="guide-definition">
       <dt>優勢</dt><dd>{pros}</dd><dt>限制</dt><dd>{cons}</dd>
@@ -85,12 +87,14 @@ function JobDetails({job}: {job:SelectedJob}) {
       <dt>打王與組隊</dt><dd>{party}。傷害排行隨裝備及隊伍改變，實測{unavailable}。</dd>
       <dt>推薦地圖</dt><dd>一轉後先試弓箭手村空屋，60 級再試研究所C-2區是否適合。</dd>
     </dl>
-    <p className="guide-meta">以上為站內養成建議。下表上限取自官方職業平衡公告，可點原文查完整倍率和前置條件。</p>
+    <p className="guide-meta">以上為站內養成建議。第一轉等級 {firstLevel}，{cygnus ? '完成耶雷弗修煉後找那因哈特。' : '在維多利亞港可請 NPC 協助前往轉職村莊。'} 下表上限取自官方職業平衡公告，可點原文查各級倍率和前置條件。</p>
     <ul className="guide-list">{stageNames.map((label,index) => {
       const skills = job.skills.filter(([stage]) => stage===index+1)
       return <li key={label}><strong>{label}</strong> · {skills.length ? skills.map(([,name,max])=>name+'（上限 '+max+'）').join('、') : '此轉技能數值待補'}{skills.length>0 && '。先試清怪常用技能，再依前置與隊伍需求安排。'}</li>
     })}</ul>
-    <p className="guide-sources"><Source url={job.group==='冒險家' ? adventureSource : cygnusSource} label="官方轉職與職業教學"/></p>
+    {cygnus && <p className="guide-meta">官方數值例：西格諾斯騎士 Lv.30 提升全能力值 15%，持續 900 秒。</p>}
+    {job.id==='hero' && <p className="guide-meta">官方數值例：防禦消除 Lv.20 使全隊無視防禦力 20%，前置為虎咆哮 Lv.3。</p>}
+    <p className="guide-sources"><Source url={cygnus ? cygnusSource : adventureSource} label="官方轉職與職業教學"/></p>
   </>
 }
 
@@ -127,13 +131,13 @@ function Skills({job}: {job:string}) {
     <p><strong>{used} / {plan.budget} SP</strong>{used>plan.budget && ' · 超出預算，請調整後再儲存'}</p>
     <progress max={plan.budget || 1} value={Math.min(used,plan.budget)} aria-label="技能點分配進度"/>
     <div className="guide-fields">{skills.map((skill)=><label key={skill.name}>
-      {skill.name}（上限 {skill.max}）<input aria-label={skill.name+' 點數'} type="number" min={0} max={skill.max} value={plan.points[skill.name] ?? 0} onChange={(e)=>{
-        const current = plan.points[skill.name] ?? 0
+      {skill.name}（上限 {skill.max}）<input aria-label={skill.name+' 點數'} type="number" min={0} max={skill.max} value={Object.hasOwn(plan.points,skill.name) ? plan.points[skill.name] : 0} onChange={(e)=>{
+        const current = Object.hasOwn(plan.points,skill.name) ? plan.points[skill.name] : 0
         const next = allowedSkillPoints(Number(e.target.value),skill.max,plan.budget,used-current)
         update({...plan,points:{...plan.points,[skill.name]:next}})
       }}/>
     </label>)}</div>
-    <p className="guide-meta">內建技能為 11/24 平衡公告中選錄項目。可加入遊戲內確認的技能。配點前置、技能書解鎖及實際剩餘 SP 請依遊戲核對。{!listed.length && ' 這一轉尚無內建技能。'}</p>
+    <p className="guide-meta">技能上限取自 11/24 台灣版公告。冒險家收錄部分技能，可加入遊戲內確認的技能。配點前置、技能書解鎖及實際剩餘 SP 請依遊戲核對。{!listed.length && ' 這一轉尚無內建技能。'}</p>
     <form onSubmit={(e)=>{
       e.preventDefault()
       const name = customName.trim()
@@ -192,7 +196,7 @@ function Leveling({level,job}: {level:number;job:string}) {
     <p>{role} · {preference} {gear==='入門' ? '先選低於角色等級、可穩定清怪的地圖。' : gear==='高階' ? '可試打重疊區間中等級較高的地圖。' : ''}</p>
     {style==='組隊練功' && <p>符合一般等級門檻的副本 {matchingParties.map((party)=>party.name).join('、') || '目前沒有收錄'}</p>}
     <div className="guide-grid">{available.map((map)=><article key={map.name} className="guide-card">
-      <p className="guide-meta">{map.area} · Lv. {map.min}–{map.max ?? '以上'}</p>
+      <p className="guide-meta">{map.area} · Lv. {map.min}{map.max===null ? ' 以上' : '–'+map.max}</p>
       <h2>{map.name}</h2><p>{map.note}</p>
       <dl className="guide-definition">
         <dt>怪物</dt><dd>{mapMobs[map.name]?.[0] ?? unavailable}</dd>
