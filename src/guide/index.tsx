@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { allowedSkillPoints } from './calculations'
-import { adventureSource, auctionSource, cygnusSource, dataVersion, findJob, huntingSource, jobs, maps, official, parties, partySource, raidSource, searchDrops } from './data'
+import { adventureSource, akairumSource, auctionSource, cygnusSource, dataVersion, findJob, gearMilestones, huntingSource, jobs, maps, official, parties, partySource, raidSource, searchDrops } from './data'
 import snapshot from './official-announcements.json'
+import { huntingDetails } from './huntingDetails'
 import { useGuideStorage } from './storage'
 import { Tools } from './Tools'
 import './guide.css'
@@ -90,11 +91,22 @@ function JobDetails({job}: {job:SelectedJob}) {
     <p className="guide-meta">以上為站內養成建議。第一轉等級 {firstLevel}，{cygnus ? '完成耶雷弗修煉後找那因哈特。' : '在維多利亞港可請 NPC 協助前往轉職村莊。'} 下表上限取自官方職業平衡公告，可點原文查各級倍率和前置條件。</p>
     <ul className="guide-list">{stageNames.map((label,index) => {
       const skills = job.skills.filter(([stage]) => stage===index+1)
-      return <li key={label}><strong>{label}</strong> · {skills.length ? skills.map(([,name,max])=>name+'（上限 '+max+'）').join('、') : '此轉技能數值待補'}{skills.length>0 && '。先試清怪常用技能，再依前置與隊伍需求安排。'}</li>
+      return <li key={label}><strong>{label}</strong> · {skills.length ? skills.map(([,name,max])=>name+'（上限 '+max+'）').join('、') : '本次平衡公告未列，此轉數值待確認'}。</li>
     })}</ul>
     {cygnus && <p className="guide-meta">官方數值例：西格諾斯騎士 Lv.30 提升全能力值 15%，持續 900 秒。</p>}
-    {job.id==='hero' && <p className="guide-meta">官方數值例：防禦消除 Lv.20 使全隊無視防禦力 20%，前置為虎咆哮 Lv.3。</p>}
+    <SkillEffects job={job}/>
     <p className="guide-sources"><Source url={cygnus ? cygnusSource : adventureSource} label="官方轉職與職業教學"/></p>
+  </>
+}
+
+function SkillEffects({job,stage}: {job:SelectedJob;stage?:number}) {
+  const entries = job.effects.filter((effect) => stage === undefined || job.skills.some(([group,name]) => group===stage && name===effect.name))
+  if (!entries.length) return null
+  return <>
+    <p><strong>官方技能數值</strong></p>
+    <ul className="guide-list">{entries.map((effect) => <li key={effect.name}>
+      <Source url={effect.source} label={effect.name}/> · {effect.summary}
+    </li>)}</ul>
   </>
 }
 
@@ -115,8 +127,11 @@ function Skills({job}: {job:string}) {
   const plan = drafts[key] ?? plans[key] ?? newPlan(selected,stage)
   const sourceJob = findJob(selected) ?? jobs[0]
   const listed = sourceJob.skills.filter(([candidate])=>candidate===stage).map(([stage,name,max])=>({stage,name,max}))
-  const skills = [...listed,...plan.custom]
-  const used = Object.values(plan.points).reduce((sum,value)=>sum+value,0)
+  const skills = [...listed,...plan.custom.filter((skill) => !listed.some((known) => known.name===skill.name))]
+  const skillNames = new Set(skills.map((skill) => skill.name))
+  const staleNames = Object.keys(plan.points).filter((name) => !skillNames.has(name) && plan.points[name] > 0)
+  const points = Object.fromEntries(Object.entries(plan.points).filter(([name]) => skillNames.has(name)))
+  const used = Object.values(points).reduce((sum,value)=>sum+value,0)
   function update(next: Plan) {setDrafts({...drafts,[key]:next}); setMessage('')}
   return <article className="guide-card">
     <h2>技能配點模擬器</h2>
@@ -131,13 +146,15 @@ function Skills({job}: {job:string}) {
     <p><strong>{used} / {plan.budget} SP</strong>{used>plan.budget && ' · 超出預算，請調整後再儲存'}</p>
     <progress max={plan.budget || 1} value={Math.min(used,plan.budget)} aria-label="技能點分配進度"/>
     <div className="guide-fields">{skills.map((skill)=><label key={skill.name}>
-      {skill.name}（上限 {skill.max}）<input aria-label={skill.name+' 點數'} type="number" min={0} max={skill.max} value={Object.hasOwn(plan.points,skill.name) ? plan.points[skill.name] : 0} onChange={(e)=>{
-        const current = Object.hasOwn(plan.points,skill.name) ? plan.points[skill.name] : 0
+      {skill.name}（上限 {skill.max}）<input aria-label={skill.name+' 點數'} type="number" min={0} max={skill.max} value={Object.hasOwn(points,skill.name) ? points[skill.name] : 0} onChange={(e)=>{
+        const current = Object.hasOwn(points,skill.name) ? points[skill.name] : 0
         const next = allowedSkillPoints(Number(e.target.value),skill.max,plan.budget,used-current)
         update({...plan,points:{...plan.points,[skill.name]:next}})
       }}/>
     </label>)}</div>
-    <p className="guide-meta">技能上限取自 11/24 台灣版公告。冒險家收錄部分技能，可加入遊戲內確認的技能。配點前置、技能書解鎖及實際剩餘 SP 請依遊戲核對。{!listed.length && ' 這一轉尚無內建技能。'}</p>
+    <SkillEffects job={sourceJob} stage={stage}/>
+    <p className="guide-meta">技能上限取自 11/24 台灣版公告。冒險家未在該公告列出的技能待確認，可加入遊戲內確認的技能。配點前置、技能書解鎖及剩餘 SP 請依遊戲核對。{!listed.length && ' 本次公告未列此轉技能。'}</p>
+    {!!staleNames.length && <p role="status">舊方案的{staleNames.join('、')}已從內建清單移除，點數已回到可分配餘額。儲存後使用新方案。</p>}
     <form onSubmit={(e)=>{
       e.preventDefault()
       const name = customName.trim()
@@ -151,7 +168,11 @@ function Skills({job}: {job:string}) {
       <button type="submit">加入技能</button>
     </form>
     <div className="guide-actions">
-      <button disabled={used>plan.budget} onClick={()=>setMessage(save({...plans,[key]:plan}) ? '已儲存這個職業及轉職階段的方案' : '瀏覽器儲存失敗，方案暫留本頁')}>儲存方案</button>
+      <button disabled={used>plan.budget} onClick={()=>{
+        const saved = {...plan,points}
+        setDrafts({...drafts,[key]:saved})
+        setMessage(save({...plans,[key]:saved}) ? '已儲存這個職業及轉職階段的方案' : '瀏覽器儲存失敗，方案暫留本頁')
+      }}>儲存方案</button>
       <button onClick={()=>update({...plan,points:{}})}>重置配點</button>
       <Source url={sourceJob.source} label="完整官方技能公告"/>
     </div>
@@ -161,13 +182,7 @@ function Skills({job}: {job:string}) {
 }
 
 const styles = ['一般練功','快速升等','省水賺錢','組隊練功'] as const
-const mapMobs: Record<string,[string,string]> = {
-  空屋:['菇菇寶貝','8'], 遺跡發掘地2:['木面怪人','23'], 巨人之森:['黑曜石巨人','58'],
-  '研究所C-2區':['洛伊德','54'], '被遺忘的時間之路<3>':['怨靈發條熊','85'], 深海峽谷2:['刺鰭魚','85'],
-  翼龍峽谷:['赤翼龍、藍翼龍','97、101'], 遭破壞的龍之巢穴:['幼年龍','105'],
-  忘卻之路4:['忘卻的守護兵','128'], '烏魯莊園 II':['維壯','144'], '毀滅公園 I':['杜庫','150'],
-}
-const mapTravel:Record<string,string> = {空屋:'弓箭手村左側大樹上方傳送點','龍族狩獵場':'由螞蟻洞廣場附近前往','深海峽谷2':'進入水世界後往右側海域','烏魯莊園 II':'從墮落城市找艾琳前往新加坡','毀滅公園 I':'由新加坡往毀滅公園'}
+const normalizeQuery = (text:string) => text.trim().normalize('NFKC').toLowerCase()
 
 function Leveling({level,job}: {level:number;job:string}) {
   const [filter,setFilter] = useState(true)
@@ -176,9 +191,14 @@ function Leveling({level,job}: {level:number;job:string}) {
   const [selected,setJob] = useState<string>(findJob(job)?.id ?? jobs[0].id)
   const [style,setStyle] = useState<typeof styles[number]>('一般練功')
   const [gear,setGear] = useState('一般')
-  const queryText = query.trim().normalize('NFKC').toLowerCase()
+  const queryText = normalizeQuery(query)
   const role = findJob(selected)?.role ?? ''
-  const available = maps.filter((map)=>(!filter || (current>=map.min && (map.max===null || current<=map.max))) && [map.name,map.area,mapMobs[map.name]?.[0] ?? ''].join(' ').normalize('NFKC').toLowerCase().includes(queryText))
+  const available = maps.filter((map) => {
+    const details = huntingDetails[map.name]
+    const matchesLevel = !filter || (current>=map.min && (map.max===null || current<=map.max))
+    const searchable = [map.name,map.area,...(details?.mobs.map(([name])=>name) ?? []),...(details?.drops ?? [])].join(' ')
+    return matchesLevel && normalizeQuery(searchable).includes(queryText)
+  })
   const matchingParties = parties.filter((party)=>current>=party.min && (party.max===null || current<=party.max))
   const preference = style==='快速升等' ? '比較同圖 10 分鐘 EXP，優先選實測效率較高的路線。'
     : style==='省水賺錢' ? '先從低一段的地圖實測，扣除藥水與消耗品後比較淨收入。'
@@ -190,25 +210,27 @@ function Leveling({level,job}: {level:number;job:string}) {
       <label>職業<JobSelect value={selected} onChange={setJob}/></label>
       <label>裝備程度<select value={gear} onChange={(e)=>setGear(e.target.value)}><option>入門</option><option>一般</option><option>高階</option></select></label>
       <label>玩法<select value={style} onChange={(e)=>setStyle(e.target.value as typeof style)}>{styles.map((name)=><option key={name}>{name}</option>)}</select></label>
-      <label>搜尋地圖或怪物<input value={query} onChange={(e)=>setQuery(e.target.value)}/></label>
+      <label>搜尋地圖、怪物或掉落物<input value={query} onChange={(e)=>setQuery(e.target.value)}/></label>
       <label className="guide-check"><input type="checkbox" checked={filter} onChange={(e)=>setFilter(e.target.checked)}/>只看目前等級</label>
     </div>
     <p>{role} · {preference} {gear==='入門' ? '先選低於角色等級、可穩定清怪的地圖。' : gear==='高階' ? '可試打重疊區間中等級較高的地圖。' : ''}</p>
     {style==='組隊練功' && <p>符合一般等級門檻的副本 {matchingParties.map((party)=>party.name).join('、') || '目前沒有收錄'}</p>}
-    <div className="guide-grid">{available.map((map)=><article key={map.name} className="guide-card">
+    <div className="guide-grid">{available.map((map) => {
+      const details = huntingDetails[map.name]
+      return <article key={map.name} className="guide-card">
       <p className="guide-meta">{map.area} · Lv. {map.min}{map.max===null ? ' 以上' : '–'+map.max}</p>
       <h2>{map.name}</h2><p>{map.note}</p>
       <dl className="guide-definition">
-        <dt>怪物</dt><dd>{mapMobs[map.name]?.[0] ?? unavailable}</dd>
-        <dt>怪物等級</dt><dd>{mapMobs[map.name]?.[1] ?? unavailable}</dd>
+        <dt>怪物及等級</dt><dd>{details?.mobs.map(([name,level])=>name+' Lv.'+level).join('、') || unavailable}</dd>
         <dt>HP、MP、基礎 EXP</dt><dd>{unavailable}</dd>
-        <dt>掉落物</dt><dd>{unavailable}</dd>
-        <dt>交通</dt><dd>{mapTravel[map.name] ?? '移動細節見官方指南'}</dd>
-        <dt>職業與組隊</dt><dd>{style==='組隊練功' ? '可和同等隊伍試跑，組隊效率待確認' : '可先單人測試，職業效率待確認'}</dd>
+        <dt>地圖主要掉落</dt><dd>{details?.drops.join('、') || unavailable}</dd>
+        <dt>交通</dt><dd>{details?.travel ?? '移動細節見官方指南'}</dd>
+        <dt>職業與組隊</dt><dd>{details?.group ?? (style==='組隊練功' ? '可和同等隊伍試跑，組隊效率待確認' : '可先單人測試，職業效率待確認')}</dd>
         <dt>練功成本與楓幣收益</dt><dd>{unavailable}</dd>
       </dl>
       <p className="guide-sources"><Source url={huntingSource} label="官方狩獵指南"/></p>
-    </article>)}</div>
+      </article>
+    })}</div>
     {!available.length && <p role="status">找不到符合條件的地圖。可取消等級篩選。</p>}
   </>
 }
@@ -225,6 +247,9 @@ function Equipment({job,level}: {job:string;level:number}) {
   const [status,setStatus] = useState('')
   const selectedJob = findJob(selected) ?? jobs[0]
   const available = rows.filter((row)=>[row.name,row.detail].some((value)=>value.toLowerCase().includes(query.trim().toLowerCase())))
+  const minimum = Number(band.split(/[–+]/u)[0])
+  const maximum = band==='120+' ? Infinity : Number(band.split('–')[1])
+  const gear = gearMilestones.filter((item) => item.level>=minimum && item.level<=maximum && (item.name!=='殘暴炎魔的樹枝' || build[selectedJob.id][0]==='智力'))
   const accessories = band==='1–29' ? '頭頂上的一個年糕（月妙）、黏稠稠鞋子（墮落城市，Lv.21–30）'
     : band==='30–69' ? '有裂痕的眼鏡（玩具城 Lv.35–50）、女神的手鐲（天空之城 Lv.51–70）'
     : band==='70–119' ? '弗路斯之眼（羅密歐與茱麗葉 Lv.71–85）、發條鐘（拉圖斯掉落，裝備 Lv.80）'
@@ -246,6 +271,12 @@ function Equipment({job,level}: {job:string;level:number}) {
         <dt>卷軸建議</dt><dd>以道具說明的成功率、剩餘次數與失敗結果試算，再決定預算。</dd>
       </dl>
       <p className="guide-meta">路線為養成建議。實際裝備與價格以遊戲內資料為準。</p>
+      {!!gear.length && <details>
+        <summary>官方突襲裝備與取得方式</summary>
+        <ul className="guide-list">{gear.map((item) => <li key={item.name}>
+          <strong>{item.name}</strong> · Lv.{item.level} · {item.slots} 格強化 · {item.source}。{item.stats}
+        </li>)}</ul>
+      </details>}
       <p className="guide-sources"><Source url={partySource} label="組隊任務獎勵"/> · <Source url={raidSource} label="突襲掉落"/></p>
     </article>
     <article className="guide-card">
@@ -282,13 +313,15 @@ function Monsters() {
   const [query,setQuery] = useState('')
   const [level,setLevel] = useState('')
   const rows = searchDrops(query)
-  const normalized=query.trim().normalize('NFKC').toLowerCase()
-  const mobs = maps.flatMap((map)=>{
-    const data = mapMobs[map.name]
-    if (!data) return []
-    const names = data[0].split('、'), levels = data[1].split('、')
-    return names.map((name,index)=>({name,level:levels[index],location:map.name,area:map.area}))
-  }).filter((monster)=>(!level || monster.level===level.trim()) && [monster.name,monster.location,monster.area].join(' ').normalize('NFKC').toLowerCase().includes(normalized))
+  const normalized=normalizeQuery(query)
+  const mobs = maps.flatMap((map)=>
+    (huntingDetails[map.name]?.mobs ?? []).map(([name,level])=>({name,level,location:map.name,area:map.area})),
+  ).filter((monster)=>(!level || monster.level===Number(level)) && normalizeQuery([monster.name,monster.location,monster.area].join(' ')).includes(normalized))
+  const dropMaps = normalized ? maps.filter((map) => {
+    const details = huntingDetails[map.name]
+    return details?.drops.some((item) => normalizeQuery(item).includes(normalized)) &&
+      (!level || details.mobs.some(([,amount]) => amount===Number(level)))
+  }) : []
   return <>
     <div className="guide-fields guide-filters">
       <label>搜尋怪物、裝備、卷軸、地圖<input value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="例如 拉圖斯腰帶"/></label>
@@ -300,6 +333,12 @@ function Monsters() {
         <h2>{monster.name} · Lv. {monster.level}</h2><p>{monster.area} · {monster.location}</p>
         <p>HP、MP、EXP 與掉落 · {unavailable}</p><Source url={huntingSource}/>
       </article>)}
+      {dropMaps.map((map)=><article key={map.name} className="guide-card">
+        <h2>{map.name} · 地圖掉落</h2><p>{map.area}</p>
+        <p>{huntingDetails[map.name]?.drops.join('、')}</p>
+        <p className="guide-meta">據官方狩獵指南列出此地圖主要掉落，個別怪物和機率待確認。</p>
+        <Source url={huntingSource}/>
+      </article>)}
       {!level && rows.map((row)=><article key={row.monster} className="guide-card">
         <h2>{row.monster}</h2><p>{row.region} · {row.location}</p><p>{row.items.join('、')}</p>
         {'note' in row && <p>{row.note}</p>}
@@ -307,7 +346,7 @@ function Monsters() {
         <Source url={row.source}/>
       </article>)}
     </div>
-    {!mobs.length && (!rows.length || level) && <p role="status">目前找不到符合條件的資料。</p>}
+    {!mobs.length && !dropMaps.length && (!rows.length || level) && <p role="status">目前找不到符合條件的資料。</p>}
   </>
 }
 
@@ -315,6 +354,7 @@ function Parties({level}: {level:number}) {
   const [show,setShow] = useState(false)
   const [query,setQuery] = useState('')
   const matches = parties.filter((item)=>(!show || (level>=item.min && (item.max===null || level<=item.max))) && (item.name+item.start+item.reward).includes(query.trim()))
+  const akairumVisible = (!show || level>=170) && '阿卡伊農 時間神殿 時間沙漏 時間碎片寶箱'.includes(query.trim())
   return <>
     <div className="guide-fields guide-filters">
       <label>搜尋副本、入口或獎勵<input value={query} onChange={(e)=>setQuery(e.target.value)}/></label>
@@ -327,8 +367,20 @@ function Parties({level}: {level:number}) {
       <p>隊長找入口並與 NPC 或標示牌互動，先查看任務說明，再帶隊進入。</p>
       <dl className="guide-definition"><dt>入口</dt><dd>{party.start}</dd><dt>獎勵</dt><dd>{party.reward}</dd></dl>
       <p className="guide-sources"><Source url={partySource} label="官方組隊教學"/></p>
-    </article>)}</div>
-    {!matches.length && <p role="status">目前沒有符合條件的副本。</p>}
+    </article>)}
+    {akairumVisible && <article className="guide-card">
+      <p className="guide-meta">Lv. 170 以上 · 最多 6 人 · 20 分鐘</p>
+      <h2>阿卡伊農突襲</h2>
+      <dl className="guide-definition">
+        <dt>前置</dt><dd>從時間神殿找神殿管理人，完成「偷走時間的大神官」及後續任務，持有時間沙漏。</dd>
+        <dt>入口</dt><dd>阿卡伊農的祭壇前，使用地圖最右側傳送門。</dd>
+        <dt>入場次數</dt><dd>扣 1 次突襲次數。</dd>
+        <dt>主要獎勵</dt><dd>阿卡伊農裝備寶箱、阿卡伊農勳章寶箱、時間碎片寶箱。</dd>
+      </dl>
+      <p className="guide-sources"><Source url={akairumSource} label="官方入場條件"/> · <Source url={raidSource} label="官方掉落表"/></p>
+    </article>}
+    </div>
+    {!matches.length && !akairumVisible && <p role="status">目前沒有符合條件的副本。</p>}
   </>
 }
 

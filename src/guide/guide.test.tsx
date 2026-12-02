@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { allowedSkillPoints, chanceOfSuccess, hourly, pointBudget, remainingExperience } from './calculations'
-import { findJob, jobs, recommendMap, searchDrops } from './data'
+import { findJob, jobs, maps, recommendMap, searchDrops } from './data'
+import { huntingDetails } from './huntingDetails'
 import { GuidePage } from './index'
 
 beforeEach(() => localStorage.clear())
@@ -16,6 +17,52 @@ describe('台灣正式版攻略', () => {
     expect(recommendMap(79)).toBe('被遺忘的時間之路<3>')
     expect(recommendMap(150)).toBe('毀滅公園 I')
     expect(searchDrops('披風智力卷軸６０％').map((entry) => entry.monster)).toEqual(['拉圖斯'])
+  })
+
+  it('收錄公告中仍生效的技能上限，代表數值連到同職業官方技能', () => {
+    const adventurers = jobs.filter((job) => job.group==='冒險家')
+    expect(adventurers.map((job) => job.skills.length)).toEqual([9,15,7,14,11,14,9,6,7,9,12,17])
+    expect(jobs.filter((job) => job.group==='皇家騎士團').map((job) => job.skills.length)).toEqual([27,29,27,25,25])
+    for (const job of jobs) {
+      expect(job.source).toBe('https://artale.live/tw/patch-notes/cygnus-knights/'+job.id)
+      expect(new Set(job.skills.map(([,name]) => name)).size).toBe(job.skills.length)
+      expect(job.skills.every(([stage,name,max]) => stage>=1 && stage<=4 && !!name && Number.isInteger(max) && max>0 && max<=40)).toBe(true)
+    }
+    for (const job of adventurers) {
+      expect(job.effects).toHaveLength(2)
+      for (const effect of job.effects) {
+        expect(job.skills.some(([,name]) => name===effect.name)).toBe(true)
+        expect(effect.source.split('#')[0]).toBe(job.source)
+        expect(effect.source.split('#')[1]).toMatch(/^skill-\d+$/)
+        expect(effect.summary).toMatch(/\d/)
+      }
+    }
+    expect(findJob('黑騎士')?.skills).toContainEqual([3,'龍爆擊',30])
+    expect(findJob('黑騎士')?.skills).not.toContainEqual([3,'矛連擊',30])
+    expect(findJob('火毒')?.skills).not.toContainEqual([2,'緩速術',20])
+    expect(findJob('聖騎士')?.skills).not.toContainEqual([4,'武神防禦',30])
+  })
+
+  it('既存方案可調整已移除技能的點數', () => {
+    const key = 'artale.guide.skills'
+    localStorage.setItem(key,JSON.stringify({'darkknight/3':{job:'darkknight',stage:3,budget:30,points:{矛連擊:25,力量消除:5},custom:[]}}))
+    render(<GuidePage page="skills" level={80} job="黑騎士"/>)
+    fireEvent.change(screen.getByLabelText('轉職階段'),{target:{value:'3'}})
+    expect(screen.getByText('5 / 30 SP')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('矛連擊')
+    expect(screen.queryByLabelText('矛連擊 點數')).toBeNull()
+    fireEvent.change(screen.getByLabelText('龍爆擊 點數'),{target:{value:'25'}})
+    fireEvent.click(screen.getByRole('button',{name:'儲存方案'}))
+    expect(JSON.parse(localStorage.getItem(key) ?? '{}')['darkknight/3'].points).toEqual({龍爆擊:25,力量消除:5})
+  })
+
+  it('以主要掉落反查地圖，並完整索引收錄的 22 個怪物', () => {
+    expect(maps.filter((map) => (huntingDetails[map.name]?.drops.length ?? 0)>0)).toHaveLength(13)
+    expect(maps.flatMap((map) => huntingDetails[map.name]?.mobs ?? [])).toHaveLength(22)
+    render(<GuidePage page="monsters" level={150} job="拳霸"/>)
+    fireEvent.change(screen.getByLabelText('搜尋怪物、裝備、卷軸、地圖'),{target:{value:'短杖魔力卷軸６０％'}})
+    expect(screen.getByRole('heading',{name:'毀滅公園 I · 地圖掉落'})).toBeTruthy()
+    expect(screen.getByText(/個別怪物和機率待確認/)).toBeTruthy()
   })
 
   it('模擬器限制技能上限與總 SP，分轉保存並可清除', () => {
