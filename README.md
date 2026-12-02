@@ -33,6 +33,12 @@ npm run preview
 
 部署後在 HTTPS 驗證首頁與任務、Chrome 的 Service Worker、離線再開啟、任務重新整理保存、版本更新提示及 iPhone Safari 加入主畫面。手機和桌面應各自測試操作。
 
+### 2026-12-02｜Google 登入正式部署
+
+正式 Pages 使用 `VITE_ARTALE_CLOUD=true` 部署 commit `795c2ac`。Firebase 已啟用 Google 登入並授權 `leoliang30.github.io`，正式 Firestore 規則的遠端與本機 SHA-256 一致，11 個索引皆為 READY。[Pages 部署 46861110902](https://github.com/leoliang30/artale-guide/actions/runs/46861110902)
+
+正式站「使用 Google 登入」已驗證可開啟 Google 帳戶登入畫面。待驗本人授權返回、同一帳號兩台實機同步及手機 PWA 安裝。
+
 ## 資料與素材維護
 
 來源與更新方式詳見 [DATA_SOURCES.md](DATA_SOURCES.md)。修改遊戲資料時保留官方網址、更新日期和未確認欄位。裝飾地圖與程式圖示是本專案原創，已收錄在 `public/`。如需重新生成，可用安裝 Pillow 的 Python 執行 `python scripts/draw-atlas.py`。
