@@ -1,0 +1,38 @@
+# Artale Guide 楓之航誌
+
+Artale 繁中台服的玩家攻略和進度工具。以台灣時間（Asia/Taipei）顯示日期、活動和已查證的任務時程。
+
+## 開發與檢查
+
+需要 Node.js 22.12 以上。
+
+```sh
+npm ci
+npm run dev
+npm run lint
+npm test
+npm run build
+npm run preview
+```
+
+開發伺服器提供熱更新。用 `npm run preview` 驗證 `dist/`、安裝條件或 Service Worker。GitHub Pages 以 HTTPS 提供正式版。
+
+## 使用
+
+- 從角色管理建立與切換角色，再至每日或每週任務維護進度。
+- 活動中心可查閱活動期間與來源，序號頁可維護本機兌換狀態。
+- 首頁顯示依目前選擇角色計算的進度與建議。
+- 在系統設定切換佈景並查看 iPhone Safari 與 Android Chrome 加入主畫面的方式。
+- 訪客資料保存在目前的瀏覽器。同一網址、瀏覽器及設定檔才會讀到同一份資料。Google 登入、資料合併與跨裝置同步待啟用，清除瀏覽器資料前請留意此限制。
+
+## GitHub Pages
+
+在目標 repository 的 Settings → Pages 將來源設為 **GitHub Actions**。合併到 `main` 後，Pages 工作流程執行 lint、測試、TypeScript 檢查、打包與部署。Pull request 只檢查。以 `main` 手動觸發 **GitHub Pages** 可重建。站內用雜湊路由，包含深層網址的重新整理均由相同入口載入。
+
+部署後在 HTTPS 驗證首頁與任務、Chrome 的 Service Worker、離線再開啟、任務重新整理保存、版本更新提示及 iPhone Safari 加入主畫面。手機和桌面應各自測試操作。
+
+## 資料與素材維護
+
+來源與更新方式詳見 [DATA_SOURCES.md](DATA_SOURCES.md)。修改遊戲資料時保留官方網址、更新日期和未確認欄位。裝飾地圖與程式圖示是本專案原創，已收錄在 `public/`。如需重新生成，可用安裝 Pillow 的 Python 執行 `python scripts/draw-atlas.py`。
+
+初期使用靜態託管和本機儲存。雲端同步服務單獨核定後才配置，相關工作狀態列在 [ROADMAP.md](ROADMAP.md)。

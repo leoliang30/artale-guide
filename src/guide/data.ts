@@ -1,0 +1,88 @@
+export const official = 'https://artale.live/tw'
+export const patch = official + '/patch-notes/cygnus-knights'
+export const huntingSource = official + '/guide/nws5ba5b49e8cb32a29d515d01ddc1'
+export const partySource = official + '/guide/party-quest'
+export const raidSource = official + '/guide/raid-drop'
+export const auctionSource = official + '/guide/nws0d9f9525799d1fb9f0532596ac1'
+export const adventureSource = official + '/guide/nws53a6c881afb1a37856f270b5d50'
+export const cygnusSource = official + '/guide/yj0wn178vanpe9tjbtv6eo0s'
+export const dataVersion = '2026-12-02'
+
+const jobRows = [
+  ['hero', '英雄', '冒險家', '鬥氣近戰', '先練習堆疊鬥氣，再安排單體爆發。組隊時可配合防禦消除。', [[2,'激勵',20],[3,'鬥氣集中',30],[3,'防禦消除',20],[4,'進階鬥氣',30],[4,'鬥氣爆發',30]]],
+  ['paladin', '聖騎士', '冒險家', '屬性與團隊防護', '依敵人的屬性挑選攻擊，突襲時和隊友協調降魔咒與防護。', [[2,'降魔咒',20],[3,'屬性攻擊',30],[4,'聖騎士防禦',30],[4,'鬼神之擊',30]]],
+  ['darkknight', '黑騎士', '冒險家', '槍矛近戰', '以長兵器打擊近身目標，留意力量消除和暗之靈魂的使用時機。', [[3,'矛連擊',30],[3,'無雙矛',30],[3,'力量消除',20],[4,'暗之靈魂',10]]],
+  ['archmage-fp', '大魔導士（火、毒）', '冒險家', '持續傷害', '以火系攻擊加上毒系持續傷害，觀察怪物在一輪技能內的存活時間。', [[1,'魔力擴展',10],[2,'火焰箭',30],[3,'致命毒霧',30],[4,'火流星',30]]],
+  ['archmage-il', '大魔導士（冰、雷）', '冒險家', '冰凍與連鎖攻擊', '聚怪後用冰雷技能控制場面，事先確認敵人是否免疫冰屬性。', [[1,'魔力擴展',10],[2,'電閃雷鳴',30],[3,'冰雷合擊',30],[4,'閃電連擊',30]]],
+  ['bishop', '主教', '冒險家', '補助與隊伍支援', '組隊先確認神聖祈禱的需求，視隊伍生存狀況保留復甦技能。', [[1,'魔力擴展',10],[2,'神聖之箭',30],[3,'神聖祈禱',30],[4,'復甦之光',10],[4,'天怒',30]]],
+  ['bowmaster', '箭神', '冒險家', '遠距持續輸出', '保持能連續射擊的位置。打王前與隊伍確認會心之眼的覆蓋。', [[3,'箭雨',30],[3,'四連箭',30],[4,'會心之眼',30],[4,'暴風神射',30]]],
+  ['marksman', '神射手', '冒險家', '弩擊與狙擊', '靠站位控制射線，輪替常用攻擊、必殺狙擊與隊伍增益。', [[3,'致命箭',20],[3,'四連箭',30],[4,'會心之眼',30],[4,'必殺狙擊',30]]],
+  ['nightlord', '夜使者', '冒險家', '遠程投擲', '練習在能安全輸出的距離施放投擲技能，補給時核對飛鏢。', [[1,'詛咒術',20],[3,'影分身',30],[4,'飛毒殺',30],[4,'三飛閃',30]]],
+  ['shadower', '暗影神偷', '冒險家', '短刀與煙霧支援', '熟悉貼身打擊後的退場路線，突襲時與隊友約定煙霧彈位置。', [[1,'詛咒術',20],[3,'血魔轉換',30],[4,'致命暗殺',20],[4,'煙霧彈',30]]],
+  ['viper', '拳霸', '冒險家', '近身拳技與團隊輔助', '先熟悉貼身輸出節奏，組隊再安排最終極速與時間置換。', [[2,'昇龍拳',20],[3,'鬥神附體',20],[4,'魔龍降臨',30],[4,'最終極速',20],[4,'時間置換',30]]],
+  ['captain', '槍神', '冒險家', '遠程火器與召喚', '火槍技能和砲台交替使用，依敵人種類安排標記或對應攻擊。', [[1,'雙子星攻擊',20],[2,'炸彈投擲',20],[3,'指定攻擊',30],[4,'海盜加農炮',30]]],
+  ['soulmaster', '聖魂劍士', '皇家騎士團', '聖屬性劍術', '用劍氣處理群怪，再試用靈魂系技能應對較耐打的單體。', [[1,'劍氣縱橫',20],[2,'靈魂之刃',30],[3,'靈魂斬',30],[4,'魂之劍',30]]],
+  ['flamewizard', '烈焰巫師', '皇家騎士團', '火系法術', '用火柱或吐息清怪，配合瞬間移動改善打怪路線。', [[1,'火牢術',20],[2,'火柱',20],[3,'火焰吐息',30],[4,'火之書',30]]],
+  ['windbreaker', '破風使者', '皇家騎士團', '弓箭與機動', '先熟悉不同高度地形的射擊路線，再安排暴風與疾風技能。', [[1,'二連箭',20],[2,'暴風射擊',30],[3,'四連箭',30],[4,'疾風掃射',30]]],
+  ['nightwalker', '暗夜行者', '皇家騎士團', '投擲與蝙蝠', '透過不同轉職的投擲技能維持輸出，觀察蝙蝠命中與站位。', [[1,'雙飛斬',20],[2,'三飛閃',20],[3,'暗影蝙蝠',40],[4,'五連投擲',30]]],
+  ['striker', '閃雷悍將', '皇家騎士團', '雷屬性拳擊', '依敵人的移動與地形選擇突進或群攻，近身時留意減傷技能。', [[1,'旋風斬',20],[2,'颶風飛擊',30],[3,'閃光擊',20],[4,'閃電疾拳',30]]],
+] as const
+
+export const jobs = jobRows.map(([id,name,group,role,description,skills]) => ({
+  id, name, group, role, description, skills, source: patch + '/' + id,
+}))
+
+export function findJob(input: string) {
+  const normalize = (name: string) => name.normalize('NFKC').replace(/[\s,、]/g, '')
+  const alias: Record<string, string> = { 火毒: 'archmage-fp', 冰雷: 'archmage-il', 風靈使者: 'windbreaker', 夜行者: 'nightwalker' }
+  return jobs.find((job) => job.id === (alias[input] ?? input) || normalize(job.name) === normalize(input))
+}
+
+export const maps = [
+  {min: 1, max: 9, name:'楓之島', area:'楓之島', note:'沿新手任務準備轉職。皇家騎士團角色走開始之森林任務。'},
+  {min:10,max:20,name:'空屋', area:'弓箭手村',note:'從村內左側大樹的隱藏傳送點進入，主要狩獵菇菇寶貝。'},
+  {min:20,max:30,name:'1號線<1區>', area:'墮落城市',note:'循下水道往地鐵線前進。'},
+  {min:25,max:40,name:'遺跡發掘地2', area:'勇士之村',note:'以木面怪人等怪物測試清怪效率。'},
+  {min:40,max:50,name:'龍族狩獵場', area:'奇幻村',note:'經螞蟻洞地區前往，先留意接觸傷害。'},
+  {min:50,max:70,name:'巨人之森', area:'奇幻村',note:'巨人系怪物密集，可以測試群攻路線。'},
+  {min:60,max:75,name:'研究所C-2區', area:'瑪迦提亞城',note:'洛伊德等怪物適合測試平面清怪。'},
+  {min:70,max:85,name:'被遺忘的時間之路<3>', area:'玩具城',note:'主要狩獵怨靈發條熊。'},
+  {min:80,max:100,name:'深海峽谷2', area:'水世界',note:'善用游泳調整攻擊位置。'},
+  {min:100,max:120,name:'翼龍峽谷', area:'神木村',note:'試跑各層翼龍的清怪路線。'},
+  {min:110,max:130,name:'遭破壞的龍之巢穴', area:'神木村',note:'確認打幼年龍等怪物所需攻擊次數。'},
+  {min:130,max:150,name:'忘卻之路4', area:'時間神殿',note:'先完成通往該區的神殿任務。'},
+  {min:140,max:null,name:'烏魯莊園 II', area:'新加坡',note:'可從墮落城市找艾琳前往新加坡。'},
+  {min:150,max:null,name:'毀滅公園 I', area:'新加坡',note:'試打杜庫後，再以實測經驗值和補給成本決定是否轉圖。'},
+]
+
+export function recommendMap(level: number): string {
+  return Number.isFinite(level) && level >= 1
+    ? [...maps].reverse().find((map) => level >= map.min && (map.max === null || level <= map.max))?.name ?? '查看官方狩獵指南'
+    : '請設定角色等級'
+}
+
+export const parties = [
+  {name:'月妙組隊任務',min:10,max:null,size:'3–6',start:'弓箭手村寵物公園附近，找達爾利',reward:'頭頂上的一個年糕'},
+  {name:'墮落城市組隊任務',min:21,max:30,size:'4–6',start:'墮落城市醫院下方下水道旁，找拉克里斯',reward:'黏稠稠鞋子'},
+  {name:'玩具城組隊任務',min:35,max:50,size:'4–6',start:'愛奧斯塔101樓，查看標示牌',reward:'有裂痕的眼鏡'},
+  {name:'天空之城組隊任務',min:51,max:70,size:'4–6',start:'未知之塔，找妖精溫莉',reward:'女神的手鐲'},
+  {name:'金勾海賊王組隊任務',min:55,max:100,size:'3–6',start:'從古老泥沼到海賊船的另一端，找邱翁',reward:'海賊王帽子'},
+  {name:'羅密歐與茱麗葉組隊任務',min:71,max:85,size:'4–6',start:'兩協會的祕密之室，找羅密歐或茱麗葉',reward:'弗路斯之眼'},
+]
+
+export const drops = [
+  {monster:'拉圖斯', location:'時間之塔', region:'玩具城', items:['拉圖斯腰帶','發條鐘','異界靈魂'], source:raidSource},
+  {monster:'阿卡伊農', location:'阿卡伊農的祭壇前', region:'時間神殿', items:['阿卡伊農裝備寶箱','阿卡伊農勳章寶箱','突襲武器寶箱','時間碎片寶箱','錯亂的時間碎片'], source:raidSource},
+  {monster:'阿卡伊農（隱藏）', location:'阿卡伊農的祭壇前', region:'時間神殿', items:['阿卡伊農裝備寶箱','黑化優伊娜裝備寶箱','扭曲的時光碎片','黑化女神的淨化者寶箱'], source:raidSource},
+  {monster:'巨靈食人花', location:'馬萊尼西亞島', region:'世界旅行', items:['技能書（活動指定範圍）'], source:official + '/updates/qrgs551t07j9h5duup063dm8', note:'第4週掉落率 UP 至 2026/12/8 維護前；適用書目及精確機率未確認。'},
+  {monster:'火焰象', location:'楓幣機器', region:'世界旅行', items:['技能書（活動指定範圍）'], source:official + '/updates/qrgs551t07j9h5duup063dm8', note:'第4週掉落率 UP 至 2026/12/8 維護前；適用書目及精確機率未確認。'},
+  ...parties.map((party) => ({monster:party.name,location:party.start,region:'組隊任務',items:[party.reward],source:partySource})),
+]
+
+export function searchDrops(query: string) {
+  const words = query.trim().normalize('NFKC').toLocaleLowerCase('zh-TW').split(/\s+/u)
+  return drops.filter((entry) => {
+    const haystack = [entry.monster, entry.location, entry.region, ...entry.items].join(' ').normalize('NFKC').toLocaleLowerCase('zh-TW')
+    return words.every((word) => haystack.includes(word))
+  })
+}
